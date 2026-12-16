@@ -30,7 +30,12 @@ Están pensados para una mezcla que pica entre **-6 y -3 dBFS** en el master. Si
 
 ## Descargar
 
-Pestaña **Actions** → última compilación → **Artifacts**: `PARTICULA-Windows` o `PARTICULA-macOS`.
+- **Windows:** https://github.com/eleukauno/PARTICULA/raw/main/descargas/PARTICULA-Windows.zip
+- **Mac:** https://github.com/eleukauno/PARTICULA/raw/main/descargas/PARTICULA-macOS.zip
+
+Se actualizan solos cada vez que se compila una versión nueva.
+
+## Instalar
 
 - **Windows:** copiá `PARTICULA.vst3` a `C:\Program Files\Common Files\VST3`
 - **Mac:** `PARTICULA.vst3` → `/Library/Audio/Plug-Ins/VST3` y `PARTICULA.component` → `/Library/Audio/Plug-Ins/Components`
