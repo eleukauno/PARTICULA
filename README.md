@@ -1,4 +1,10 @@
-# PARTICULA — cadena de master (111)
+# LOUDMASTERZ — cadena de master (111)
+
+> **Antes se llamaba PARTICULA.** Es el mismo plugin (mismo código interno), así que tus proyectos lo abren igual. Al instalar la versión nueva, borrá el `PARTICULA.vst3` viejo para que no aparezca dos veces.
+
+![](capturas/loudmasterz.png)
+
+**Novedades v2.0:** nombre nuevo, interfaz negra y dorada con tipografía serif, y ventana escalable (arrastrá la esquina de abajo a la derecha, 60 % a 200 %).
 
 Cadena de mastering de una sola perilla principal, en la línea del God Particle: ponés **INPUT** y vas empujando hasta llegar al volumen que querés. Por dentro tiene EQ de color, control de graves, compresión de bus, saturación y un limitador con look-ahead a 4x.
 
@@ -30,8 +36,8 @@ Están pensados para una mezcla que pica entre **-6 y -3 dBFS** en el master. Si
 
 ## Descargar
 
-- **Windows:** https://github.com/eleukauno/PARTICULA/raw/main/descargas/PARTICULA-Windows.zip
-- **Mac:** https://github.com/eleukauno/PARTICULA/raw/main/descargas/PARTICULA-macOS.zip
+- **Windows:** https://github.com/eleukauno/PARTICULA/raw/main/descargas/LOUDMASTERZ-Windows.zip
+- **Mac:** https://github.com/eleukauno/PARTICULA/raw/main/descargas/LOUDMASTERZ-macOS.zip
 
 Se actualizan solos cada vez que se compila una versión nueva.
 

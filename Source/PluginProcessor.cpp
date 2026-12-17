@@ -458,6 +458,7 @@ void ParticulaProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     auto state = apvts.copyState();
     state.setProperty ("preset", currentPreset, nullptr);
+    state.setProperty ("uiScale", uiScale, nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
 }
 
@@ -468,6 +469,7 @@ void ParticulaProcessor::setStateInformation (const void* data, int size)
         {
             auto vt = juce::ValueTree::fromXml (*xml);
             currentPreset = juce::jlimit (0, numParticulaPresets - 1, (int) vt.getProperty ("preset", 0));
+            uiScale = juce::jlimit (0.6f, 2.0f, (float) vt.getProperty ("uiScale", 1.0f));
             apvts.replaceState (vt);
             presetChanged.fetch_add (1);
         }

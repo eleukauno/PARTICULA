@@ -2,25 +2,21 @@
 
 ParticulaEditor::ParticulaEditor (ParticulaProcessor& p) : AudioProcessorEditor (&p), proc (p)
 {
+    content.owner = this;
+    addAndMakeVisible (content);
     auto& s = proc.apvts;
-    auto attach = [&] (Knob111& k, const char* id) { addAndMakeVisible (k); sAtt.push_back (std::make_unique<SA> (s, id, k.slider)); };
+    auto attach = [&] (LMKnob& k, const char* id) { content.addAndMakeVisible (k); sAtt.push_back (std::make_unique<SA> (s, id, k.slider)); };
     attach (drive, "drive");
     attach (low, "low");   attach (mid, "mid");     attach (air, "air");   attach (width, "width");
     attach (glue, "glue"); attach (tight, "tight"); attach (sat, "sat");   attach (ceiling, "ceiling");
 
-    drive.label.setFont (juce::Font (juce::FontOptions (15.0f, juce::Font::bold)));
-    drive.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 90, 22);
-
-    for (auto* b : { &monoBtn, &compareBtn }) { b->setClickingTogglesState (true); addAndMakeVisible (*b); }
+    for (auto* b : { &monoBtn, &compareBtn }) { b->setClickingTogglesState (true); content.addAndMakeVisible (*b); }
     aMono    = std::make_unique<BA> (s, "bassmono", monoBtn);
     aCompare = std::make_unique<BA> (s, "compare",  compareBtn);
     compareBtn.setTooltip ("Escucha el original al mismo volumen que el procesado, para comparar sin enganarte con el volumen");
 
     resetBtn.onClick = [this] { proc.loudness.resetRequest = true; };
-    addAndMakeVisible (resetBtn);
-
-    for (auto* c : std::initializer_list<juce::Component*> { &glueBar, &tightBar, &limBar, &pkL, &pkR })
-        addAndMakeVisible (c);
+    content.addAndMakeVisible (resetBtn);
 
     juce::String lastCat;
     for (int i = 0; i < numParticulaPresets; ++i)
@@ -34,15 +30,22 @@ ParticulaEditor::ParticulaEditor (ParticulaProcessor& p) : AudioProcessorEditor 
         const int idx = presetBox.getSelectedId() - 1;
         if (idx >= 0 && idx != proc.getCurrentProgram()) proc.setCurrentProgram (idx);
     };
-    addAndMakeVisible (presetBox);
+    content.addAndMakeVisible (presetBox);
     prevBtn.onClick = [this] { proc.setCurrentProgram ((proc.getCurrentProgram() - 1 + numParticulaPresets) % numParticulaPresets); };
     nextBtn.onClick = [this] { proc.setCurrentProgram ((proc.getCurrentProgram() + 1) % numParticulaPresets); };
-    addAndMakeVisible (prevBtn);
-    addAndMakeVisible (nextBtn);
+    content.addAndMakeVisible (prevBtn);
+    content.addAndMakeVisible (nextBtn);
 
     refreshPresetBox();
     setLookAndFeel (&look);
-    setSize (940, 500);
+
+    // ventana escalable con proporcion fija
+    const float startScale = juce::jlimit (0.6f, 2.0f, proc.uiScale);
+    setResizable (true, true);
+    setResizeLimits (juce::roundToInt (baseW * 0.6f), juce::roundToInt (baseH * 0.6f), baseW * 2, baseH * 2);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) baseW / baseH);
+    proc.uiScale = startScale;
+    setSize (juce::roundToInt (baseW * startScale), juce::roundToInt (baseH * startScale));
     startTimerHz (30);
 }
 
@@ -56,140 +59,159 @@ void ParticulaEditor::refreshPresetBox()
 
 void ParticulaEditor::timerCallback()
 {
-    glueBar.setGR (proc.grGlue.load());
-    tightBar.setGR (proc.grTight.load());
-    limBar.setGR (proc.grLimit.load());
-    pkL.setLevel (proc.peakL.load());
-    pkR.setLevel (proc.peakR.load());
+    auto fall = [] (float& v, float target) { v = target > v ? target : v + (target - v) * 0.15f; };
+    fall (grG, proc.grGlue.load()); fall (grT, proc.grTight.load()); fall (grL, proc.grLimit.load());
+    auto pk = [] (float& v, float lin) { const float db = juce::Decibels::gainToDecibels (lin, -48.0f); v = db > v ? db : v - 1.2f; };
+    pk (pkL, proc.peakL.load()); pk (pkR, proc.peakR.load());
     lufsM = proc.loudness.momentary.load();
     lufsS = proc.loudness.shortTerm.load();
     lufsI = proc.loudness.integrated.load();
     match = proc.matchDb.load();
-    repaint (meterArea);
+    content.repaint (meterArea);
     if (proc.presetChanged.load() != lastPresetStamp) refreshPresetBox();
 }
 
 static juce::String fmtLufs (float v) { return v <= -69.9f ? juce::String ("--.-") : juce::String (v, 1); }
 
-void ParticulaEditor::paint (juce::Graphics& g)
+void ParticulaEditor::paint (juce::Graphics& g) { g.fillAll (lmui::bg); }
+
+void ParticulaEditor::paintPanel (juce::Graphics& g)
 {
-    using namespace colours111;
-    g.fillAll (bg);
+    using namespace lmui;
+    const float W = (float) baseW, H = (float) baseH;
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff15130f), W * 0.5f, H * 0.35f, bg, 0, H, true));
+    g.fillAll();
+    // marco doble dorado
+    g.setColour (goldD.withAlpha (0.6f)); g.drawRect (juce::Rectangle<float> (14, 14, W - 28, H - 28), 1.0f);
+    g.setColour (goldD.withAlpha (0.25f)); g.drawRect (juce::Rectangle<float> (19, 19, W - 38, H - 38), 0.8f);
 
-    auto top = getLocalBounds().removeFromTop (56).toFloat();
-    g.setColour (panel);
-    g.fillRect (top);
-    g.setColour (accent.withAlpha (0.5f));
-    g.fillRect (top.removeFromBottom (1.5f));
-
-    g.setColour (text);
-    g.setFont (juce::Font (juce::FontOptions (28.0f, juce::Font::bold)));
-    g.drawText ("PARTICULA", 20, 8, 170, 40, juce::Justification::centredLeft);
-    g.setColour (textDim);
-    g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
-    g.drawText ("CADENA DE MASTER  /  111", 192, 22, 220, 16, juce::Justification::centredLeft);
-
-    // halo detras de la perilla principal
-    auto db = drive.getBounds().toFloat();
-    const float rr = juce::jmin (db.getWidth(), db.getHeight()) * 0.5f;
-    g.setGradientFill (juce::ColourGradient (accent.withAlpha (0.20f), db.getCentreX(), db.getCentreY() + 8,
-                                             accent.withAlpha (0.0f), db.getCentreX() + rr * 1.1f, db.getCentreY() + 8, true));
-    g.fillEllipse (db.getCentreX() - rr * 1.1f, db.getCentreY() + 8 - rr * 1.1f, rr * 2.2f, rr * 2.2f);
+    // titulo
+    g.setColour (cream);
+    g.setFont (serif (50.0f, true, 0.16f));
+    g.drawText ("LOUDMASTERZ", juce::Rectangle<float> (46, 30, 600, 60), juce::Justification::centredLeft);
+    g.setColour (gold);
+    g.setFont (serif (15.0f, false, 0.55f));
+    g.drawText ("MASTERING CHAIN", juce::Rectangle<float> (50, 88, 400, 20), juce::Justification::centredLeft);
+    // ornamento
+    g.setColour (goldD); g.drawLine (46, 118, W - 46, 118, 1.0f);
+    juce::Path d; d.addStar ({ W * 0.5f, 118 }, 4, 3, 7, 0.0f);
+    g.setColour (bg); g.fillEllipse (W * 0.5f - 14, 104, 28, 28);
+    g.setColour (gold); g.fillPath (d);
 
     // paneles
-    auto panelFor = [&] (juce::Rectangle<int> r, const char* title)
+    auto box = [&] (juce::Rectangle<int> r, const juce::String& t)
     {
-        g.setColour (panel);
-        g.fillRoundedRectangle (r.toFloat(), 10.0f);
-        g.setColour (textDim.withAlpha (0.7f));
-        g.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold)));
-        g.drawText (title, r.reduced (12, 6).removeFromTop (12), juce::Justification::centredLeft);
+        auto f = r.toFloat();
+        g.setColour (panel.withAlpha (0.8f)); g.fillRect (f);
+        g.setColour (line); g.drawRect (f, 1.0f);
+        g.setFont (serif (14.0f, false, 0.45f));
+        const float tw = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), t) + 24;
+        auto tr = juce::Rectangle<float> (f.getCentreX() - tw * 0.5f, f.getY() - 9, tw, 18);
+        g.setColour (bg); g.fillRect (tr);
+        g.setColour (gold); g.drawText (t, tr, juce::Justification::centred);
     };
-    auto knobsArea = getLocalBounds().withTrimmedTop (56).reduced (14).withTrimmedLeft (230).withTrimmedRight (230);
-    panelFor (knobsArea.removeFromTop (knobsArea.getHeight() / 2 - 4), "TONO  /  IMAGEN");
-    knobsArea.removeFromTop (8);
-    panelFor (knobsArea, "DINAMICA  /  SALIDA");
+    box (toneArea, "TONO  &  IMAGEN");
+    box (dynArea, "DINAMICA  &  SALIDA");
+    box (meterArea, "LOUDNESS");
 
-    // medidor de loudness
-    panelFor (meterArea, "LOUDNESS (LUFS)");
-    auto m = meterArea.reduced (14).withTrimmedTop (14);
-    g.setColour (text);
-    g.setFont (juce::Font (juce::FontOptions (46.0f, juce::Font::bold)));
-    g.drawText (fmtLufs (lufsS), m.removeFromTop (54), juce::Justification::centred);
-    g.setColour (textDim);
-    g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
-    g.drawText ("CORTO PLAZO", m.removeFromTop (14), juce::Justification::centred);
+    // halo de la perilla principal
+    auto db = drive.getBounds().toFloat();
+    const float rr = juce::jmin (db.getWidth(), db.getHeight()) * 0.5f;
+    g.setGradientFill (juce::ColourGradient (gold.withAlpha (0.10f), db.getCentreX(), db.getCentreY() + 16, gold.withAlpha (0.0f), db.getCentreX() + rr * 1.05f, db.getCentreY() + 16, true));
+    g.fillEllipse (db.getCentreX() - rr * 1.05f, db.getCentreY() + 16 - rr * 1.05f, rr * 2.1f, rr * 2.1f);
+
+    // ---- medidores
+    auto m = meterArea.toFloat().reduced (22, 24);
+    g.setColour (cream); g.setFont (serif (64.0f, true));
+    g.drawText (fmtLufs (lufsS), m.removeFromTop (66), juce::Justification::centred);
+    g.setColour (gold); g.setFont (serif (13.0f, false, 0.4f));
+    g.drawText ("LUFS  CORTO PLAZO", m.removeFromTop (18), juce::Justification::centred);
     m.removeFromTop (10);
-
-    auto row = m.removeFromTop (40);
-    auto half = row.removeFromLeft (row.getWidth() / 2);
-    auto small = [&] (juce::Rectangle<int> r, const juce::String& v, const char* t)
+    auto row = m.removeFromTop (54);
+    auto half = row.removeFromLeft (row.getWidth() * 0.5f);
+    auto small = [&] (juce::Rectangle<float> r, const juce::String& v, const char* t)
     {
-        g.setColour (text);
-        g.setFont (juce::Font (juce::FontOptions (20.0f, juce::Font::bold)));
-        g.drawText (v, r.removeFromTop (24), juce::Justification::centred);
-        g.setColour (textDim);
-        g.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold)));
+        g.setColour (cream); g.setFont (serif (28.0f, true));
+        g.drawText (v, r.removeFromTop (32), juce::Justification::centred);
+        g.setColour (dim); g.setFont (serif (12.0f, false, 0.12f));
         g.drawText (t, r, juce::Justification::centred);
     };
     small (half, fmtLufs (lufsM), "MOMENTANEO");
     small (row, fmtLufs (lufsI), "INTEGRADO");
+    g.setColour (line); g.drawHorizontalLine ((int) m.getY() + 6, m.getX(), m.getRight());
+    m.removeFromTop (16);
+    // reduccion de ganancia: lineas finas doradas
+    auto bars = m.removeFromTop (96);
+    auto pkArea = bars.removeFromRight (40);
+    auto grBar = [&] (juce::Rectangle<float> r, const char* t, float v, float range)
+    {
+        g.setColour (dim); g.setFont (serif (13.0f, false, 0.12f));
+        g.drawText (t, r.removeFromLeft (58), juce::Justification::centredLeft);
+        g.setColour (cream); g.setFont (serif (14.0f, true));
+        g.drawText ("-" + juce::String (v, 1), r.removeFromRight (46), juce::Justification::centredRight);
+        auto b = r.reduced (6, r.getHeight() * 0.42f);
+        g.setColour (line); g.fillRect (b);
+        g.setColour (v > range * 0.66f ? hot : gold);
+        g.fillRect (b.withWidth (b.getWidth() * juce::jlimit (0.0f, 1.0f, v / range)));
+    };
+    const float bh = bars.getHeight() / 3.0f;
+    grBar (bars.removeFromTop (bh), "GLUE", grG, 12.0f);
+    grBar (bars.removeFromTop (bh), "TIGHT", grT, 12.0f);
+    grBar (bars, "LIMIT", grL, 12.0f);
+    auto peakBar = [&] (juce::Rectangle<float> r, float v)
+    {
+        g.setColour (line); g.fillRect (r);
+        const float t = juce::jlimit (0.0f, 1.0f, (v + 48.0f) / 48.0f);
+        g.setColour (v > -1.5f ? hot : gold);
+        g.fillRect (r.withTop (r.getBottom() - r.getHeight() * t));
+    };
+    peakBar (pkArea.removeFromLeft (14).withTrimmedLeft (4), pkL);
+    pkArea.removeFromLeft (6);
+    peakBar (pkArea.removeFromLeft (14), pkR);
+    m.removeFromTop (14);
+    g.setColour (dim); g.setFont (serif (13.0f, false));
+    g.drawText ("Streaming -14   |   Trap / Club -9 a -7", m.removeFromTop (18), juce::Justification::centred);
+    g.setColour (cream.withAlpha (0.85f));
+    g.drawText ("Ganancia vs original: " + juce::String (match > 0 ? "+" : "") + juce::String (match, 1) + " dB", m.removeFromTop (18), juce::Justification::centred);
 
-    // referencia de volumen
-    m.removeFromTop (6);
-    g.setColour (textDim);
-    g.setFont (juce::Font (juce::FontOptions (10.0f)));
-    g.drawText ("Streaming -14  |  Trap/Club -9 a -7", m.removeFromTop (14), juce::Justification::centred);
-    g.drawText ("Ganancia vs original: " + juce::String (match > 0 ? "+" : "") + juce::String (match, 1) + " dB",
-                m.removeFromTop (14), juce::Justification::centred);
+    // pie
+    g.setColour (dim); g.setFont (serif (12.0f, false, 0.5f));
+    g.drawText ("ZEROFIVE  /  111", juce::Rectangle<float> (0, H - 44, W, 16), juce::Justification::centred);
 }
 
 void ParticulaEditor::resized()
 {
-    auto r = getLocalBounds();
-    auto top = r.removeFromTop (56).reduced (14, 12);
-    nextBtn.setBounds (top.removeFromRight (32));
-    top.removeFromRight (6);
-    presetBox.setBounds (top.removeFromRight (260));
-    top.removeFromRight (6);
-    prevBtn.setBounds (top.removeFromRight (32));
+    const float s = (float) getWidth() / (float) baseW;
+    proc.uiScale = s;
+    content.setBounds (0, 0, baseW, baseH);
+    content.setTransform (juce::AffineTransform::scale (s));
+    layout();
+}
 
-    r.reduce (14, 14);
+void ParticulaEditor::layout()
+{
+    nextBtn.setBounds (baseW - 82, 44, 36, 34);
+    presetBox.setBounds (baseW - 82 - 6 - 300, 44, 300, 34);
+    prevBtn.setBounds (presetBox.getX() - 42, 44, 36, 34);
 
-    // izquierda: INPUT gigante + botones
-    auto left = r.removeFromLeft (216);
-    auto btns = left.removeFromBottom (78);
-    monoBtn.setBounds (btns.removeFromTop (34).reduced (14, 0));
-    btns.removeFromTop (8);
-    compareBtn.setBounds (btns.removeFromTop (34).reduced (14, 0));
-    drive.setBounds (left.reduced (4, 20));
-    r.removeFromLeft (14);
+    // izquierda: INPUT grande + botones
+    drive.setBounds (46, 150, 300, 360);
+    monoBtn.setBounds (66, 530, 260, 38);
+    compareBtn.setBounds (66, 578, 260, 38);
 
-    // derecha: medidores
-    auto right = r.removeFromRight (216);
-    r.removeFromRight (14);
-    meterArea = right.removeFromTop (226);
-    resetBtn.setBounds (meterArea.getRight() - 64, meterArea.getY() + 6, 54, 20);
-    right.removeFromTop (10);
-    auto bars = right.removeFromRight (52);
-    pkL.setBounds (bars.removeFromLeft (22));
-    bars.removeFromLeft (8);
-    pkR.setBounds (bars.removeFromLeft (22));
-    right.removeFromRight (10);
-    const int bh = right.getHeight() / 3;
-    glueBar.setBounds (right.removeFromTop (bh));
-    tightBar.setBounds (right.removeFromTop (bh));
-    limBar.setBounds (right);
-
-    // centro: dos filas de perillas
-    auto row1 = r.removeFromTop (r.getHeight() / 2 - 4).reduced (8, 0).withTrimmedTop (18);
-    r.removeFromTop (8);
-    auto row2 = r.reduced (8, 0).withTrimmedTop (18);
-    auto layoutRow = [] (juce::Rectangle<int> row, std::initializer_list<Knob111*> ks)
+    // centro: dos filas
+    toneArea = { 372, 150, 470, 224 };
+    dynArea  = { 372, 396, 470, 224 };
+    auto rowLayout = [] (juce::Rectangle<int> r, std::initializer_list<LMKnob*> ks)
     {
-        const int w = row.getWidth() / (int) ks.size();
-        for (auto* k : ks) k->setBounds (row.removeFromLeft (w).reduced (4, 2));
+        r = r.reduced (10, 0).withTrimmedTop (22).withTrimmedBottom (8);
+        const int w = r.getWidth() / (int) ks.size();
+        for (auto* k : ks) k->setBounds (r.removeFromLeft (w).reduced (4, 0));
     };
-    layoutRow (row1, { &low, &mid, &air, &width });
-    layoutRow (row2, { &glue, &tight, &sat, &ceiling });
+    rowLayout (toneArea, { &low, &mid, &air, &width });
+    rowLayout (dynArea, { &glue, &tight, &sat, &ceiling });
+
+    // derecha: loudness
+    meterArea = { 866, 150, 268, 470 };
+    resetBtn.setBounds (meterArea.getRight() - 78, meterArea.getBottom() - 46, 62, 30);
 }

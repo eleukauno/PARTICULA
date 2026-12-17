@@ -1,4 +1,4 @@
-name: Build PARTICULA
+name: Build LOUDMASTERZ
 
 on:
   push:
@@ -37,11 +37,11 @@ jobs:
         shell: bash
         run: |
           mkdir -p out
-          cp -R build/Particula_artefacts/Release/VST3/PARTICULA.vst3 out/
+          cp -R build/Particula_artefacts/Release/VST3/LOUDMASTERZ.vst3 out/
           if [ "$RUNNER_OS" == "macOS" ]; then
-            cp -R build/Particula_artefacts/Release/AU/PARTICULA.component out/
+            cp -R build/Particula_artefacts/Release/AU/LOUDMASTERZ.component out/
             # firma local (ad-hoc) para que macOS lo deje cargar
-            codesign --force --deep -s - out/PARTICULA.vst3 out/PARTICULA.component
+            codesign --force --deep -s - out/LOUDMASTERZ.vst3 out/LOUDMASTERZ.component
           fi
 
       - uses: actions/upload-artifact@v4
@@ -67,8 +67,9 @@ jobs:
         run: |
           mkdir -p descargas
           for os in Windows macOS; do
-            rm -f descargas/PARTICULA-$os.zip
-            (cd artefactos/PARTICULA-$os && zip -qry ../../descargas/PARTICULA-$os.zip .)
+            rm -f descargas/PARTICULA-$os.zip descargas/LOUDMASTERZ-$os.zip
+            (cd artefactos/PARTICULA-$os && zip -qry ../../descargas/LOUDMASTERZ-$os.zip .)
+            cp descargas/LOUDMASTERZ-$os.zip descargas/PARTICULA-$os.zip   # el link viejo sigue andando
           done
           ls -la descargas
 

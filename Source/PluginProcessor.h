@@ -45,7 +45,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "PARTICULA"; }
+    const juce::String getName() const override { return "LOUDMASTERZ"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -71,6 +71,7 @@ public:
     std::atomic<int>   presetChanged { 0 };
 
     int currentPreset = 0;
+    float uiScale = 1.0f;   // tamano de la ventana (se guarda con el proyecto)
 
 private:
     void updateEq();

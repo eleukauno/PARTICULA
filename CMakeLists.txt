@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(PARTICULA VERSION 1.0.0)
+project(LOUDMASTERZ VERSION 2.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -20,7 +20,7 @@ if(APPLE)
 endif()
 
 juce_add_plugin(Particula
-    PRODUCT_NAME "PARTICULA"
+    PRODUCT_NAME "LOUDMASTERZ"
     COMPANY_NAME "eleukauno"
     BUNDLE_ID "com.eleukauno.particula"
     PLUGIN_MANUFACTURER_CODE Eleu
@@ -39,6 +39,10 @@ target_sources(Particula PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp)
 
+# tipografia serif embebida (Crimson Text, licencia OFL)
+juce_add_binary_data(LMFonts SOURCES Source/fonts/CrimsonText-SemiBold.ttf Source/fonts/CrimsonText-Regular.ttf)
+set_target_properties(LMFonts PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 target_compile_definitions(Particula PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
@@ -47,6 +51,7 @@ target_compile_definitions(Particula PUBLIC
 
 target_link_libraries(Particula
     PRIVATE
+        LMFonts
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC
@@ -59,6 +64,6 @@ option(PARTICULA_BUILD_TESTS "Compilar test del plugin" OFF)
 if(PARTICULA_BUILD_TESTS)
     juce_add_console_app(ParticulaTest PRODUCT_NAME "ParticulaTest")
     target_sources(ParticulaTest PRIVATE tests/plugin_test.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp)
-    target_compile_definitions(ParticulaTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="PARTICULA" JUCE_MODAL_LOOPS_PERMITTED=1)
-    target_link_libraries(ParticulaTest PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_gui_basics)
+    target_compile_definitions(ParticulaTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="LOUDMASTERZ" JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_link_libraries(ParticulaTest PRIVATE LMFonts juce::juce_audio_utils juce::juce_dsp juce::juce_gui_basics)
 endif()
